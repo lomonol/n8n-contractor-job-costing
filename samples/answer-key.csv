@@ -1,0 +1,31 @@
+send_order,file,test_case,supplier,from_alias,invoice_number,invoice_date,po_number,jobs,subtotal,tax,total,expected_status,discord_answer,note
+1,01-apex-AC-10421.pdf,clean,Apex Copper Supply,+apex,AC-10421,2026-11-09,PO-2001,J-101,523.00,43.15,566.15,posted (auto),,
+2,02-frostline-FPC-55012.pdf,clean,Frostline Parts Co.,+frostline,FPC-55012,2026-11-10,PO-2002,J-101,525.40,43.35,568.75,posted (auto),,
+3,03-summit-SEW-7731.pdf,clean,Summit Electrical Wholesale,+summit,SEW-7731,2026-11-11,PO-2003,J-101,898.60,74.13,972.73,posted (auto),,
+4,04-apex-AC-10422.pdf,clean,Apex Copper Supply,+apex,AC-10422,2026-11-12,PO-2004,J-102,1300.40,107.28,1407.68,posted (auto),,
+5,05-frostline-FPC-55013.pdf,clean,Frostline Parts Co.,+frostline,FPC-55013,2026-11-13,PO-2005,J-102,1704.00,140.58,1844.58,posted (auto),,
+6,06-summit-SEW-7732.pdf,clean,Summit Electrical Wholesale,+summit,SEW-7732,2026-11-09,PO-2006,J-102,695.20,57.35,752.55,posted (auto),,
+7,07-frostline-FPC-55014.pdf,clean,Frostline Parts Co.,+frostline,FPC-55014,2026-11-10,PO-2008,J-103,3508.60,289.46,3798.06,posted (auto),,
+8,08-frostline-FPC-55015.pdf,clean,Frostline Parts Co.,+frostline,FPC-55015,2026-11-11,PO-2010,J-103,2849.60,235.09,3084.69,posted (auto),,
+9,09-summit-SEW-7733.pdf,clean,Summit Electrical Wholesale,+summit,SEW-7733,2026-11-12,PO-2009,J-103,439.00,36.22,475.22,posted (auto),,
+10,10-apex-AC-10423.pdf,clean,Apex Copper Supply,+apex,AC-10423,2026-11-13,PO-2007,J-103,2077.90,171.43,2249.33,posted (auto),,
+11,11-apex-AC-10424.pdf,clean,Apex Copper Supply,+apex,AC-10424,2026-11-09,PO-2011,J-104,818.32,67.51,885.83,posted (auto),,
+12,12-frostline-FPC-55016.pdf,clean,Frostline Parts Co.,+frostline,FPC-55016,2026-11-10,PO-2012,J-104,1125.50,92.85,1218.35,posted (auto),,
+13,13-summit-SEW-7734.pdf,clean,Summit Electrical Wholesale,+summit,SEW-7734,2026-11-11,PO-2013,J-104,1827.20,150.74,1977.94,posted (auto),,
+14,14-apex-AC-10425.pdf,split_jobs,Apex Copper Supply,+apex,AC-10425,2026-11-12,"PO-2023, PO-2024",J-101 + J-104,1330.80,109.79,1440.59,"posted (auto), cost split across 2 jobs",,
+15,15-frostline-FPC-55017.pdf,split_jobs,Frostline Parts Co.,+frostline,FPC-55017,2026-11-13,"PO-2025, PO-2026",J-102 + J-103,1810.75,149.39,1960.14,"posted (auto), cost split across 2 jobs",,
+16,16-apex-AC-10426.pdf,price_within_2pct,Apex Copper Supply,+apex,AC-10426,2026-11-09,PO-2015,J-102,598.16,49.35,647.51,posted (auto),,line 1 +1.5% (within 2%)
+17,17-summit-SEW-7735.pdf,price_within_2pct,Summit Electrical Wholesale,+summit,SEW-7735,2026-11-10,PO-2016,J-104,763.20,62.96,826.16,posted (auto),,line 1 +1.2% (within 2%)
+18,18-frostline-FPC-55018.pdf,big_total,Frostline Parts Co.,+frostline,FPC-55018,2026-11-11,PO-2014,J-104,5547.80,457.69,6005.49,posted after approval,approve,Over auto-approve limit
+19,19-frostline-FPC-55019.pdf,price_over_2pct,Frostline Parts Co.,+frostline,FPC-55019,2026-11-12,PO-2017,J-101,1263.60,104.25,1367.85,posted after approval,approve,line 1 +5.0% above PO price
+20,20-apex-AC-10427.pdf,price_over_2pct,Apex Copper Supply,+apex,AC-10427,2026-11-13,PO-2018,J-104,620.10,51.16,671.26,rejected (not posted),decline,line 1 +6.0% above PO price
+21,21-summit-SEW-7736.pdf,price_over_2pct,Summit Electrical Wholesale,+summit,SEW-7736,2026-11-09,PO-2019,J-102,1563.40,128.98,1692.38,posted after approval,approve,line 1 +4.0% above PO price
+22,22-apex-AC-10428.pdf,partial_delivery,Apex Copper Supply,+apex,AC-10428,2026-11-10,PO-2020,J-101,983.20,81.11,1064.31,posted after approval,approve,"6 billed, 3 received"
+23,23-frostline-FPC-55020.pdf,partial_delivery,Frostline Parts Co.,+frostline,FPC-55020,2026-11-11,PO-2021,J-102,1342.00,110.72,1452.72,posted after approval,approve,"1 billed, 0 received"
+24,24-summit-SEW-7737.pdf,partial_delivery,Summit Electrical Wholesale,+summit,SEW-7737,2026-11-12,PO-2022,J-104,891.60,73.56,965.16,posted after approval,approve,"2 billed, 1 received"
+25,25-summit-SEW-7738.pdf,no_po,Summit Electrical Wholesale,+summit,SEW-7738,2026-11-13,,,630.40,52.01,682.41,needs_manual (No PO number),,
+26,26-frostline-FPC-55021.pdf,no_po,Frostline Parts Co.,+frostline,FPC-55021,2026-11-09,,,498.20,41.10,539.30,needs_manual (No PO number),,
+27,27-apex-AC-10429.pdf,unreadable,Apex Copper Supply,+apex,AC-10429,2026-11-10,PO-2099,,433.20,35.74,468.94,needs_manual (unreadable),,
+28,28-frostline-FPC-55022.pdf,unreadable,Frostline Parts Co.,+frostline,FPC-55022,2026-11-11,PO-2099,,525.40,43.35,568.75,needs_manual (unreadable),,
+29,29-apex-AC-10421-resend.pdf,duplicate,Apex Copper Supply,+apex,AC-10421,2026-11-09,PO-2001,J-101,523.00,43.15,566.15,duplicate (not posted twice),,second copy of AC-10421
+30,30-frostline-FPC-55013-resend.pdf,duplicate,Frostline Parts Co.,+frostline,FPC-55013,2026-11-13,PO-2005,J-102,1704.00,140.58,1844.58,duplicate (not posted twice),,second copy of FPC-55013

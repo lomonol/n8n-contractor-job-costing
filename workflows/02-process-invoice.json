@@ -1,0 +1,2500 @@
+{
+  "name": "JC 02 Process Invoice",
+  "nodes": [
+    {
+      "id": "738ac15f-bb88-44ef-978f-11ba0f472b48",
+      "name": "Start",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "message_id",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "e0d555eb-0b20-4890-b415-b2c11303becf",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s1",
+              "name": "price_tolerance_pct",
+              "type": "number",
+              "value": 2
+            },
+            {
+              "id": "s2",
+              "name": "auto_approve_limit",
+              "type": "number",
+              "value": 5000
+            },
+            {
+              "id": "s3",
+              "name": "discord_server_id",
+              "type": "string",
+              "value": "YOUR_DISCORD_SERVER_ID"
+            },
+            {
+              "id": "s4",
+              "name": "discord_channel_id",
+              "type": "string",
+              "value": "YOUR_DISCORD_CHANNEL_ID"
+            }
+          ]
+        }
+      },
+      "notes": "Every rule number lives here. Fill discord_server_id and discord_channel_id (step 0.3)."
+    },
+    {
+      "id": "cf4aade6-5723-474f-9a75-c2bc4cd35c65",
+      "name": "Get Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "get",
+        "messageId": "={{ $('Start').first().json.message_id }}",
+        "simple": false,
+        "options": {
+          "downloadAttachments": true
+        }
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_ME",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "id": "8e634389-e935-4c0c-8e65-094dde2cdf47",
+      "name": "Extract PDF",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "attachment_0",
+        "options": {}
+      },
+      "notes": "No PDF or a broken file: continues with no text, so Readable? sends it to a person.",
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "id": "354cf85f-51a5-4033-91fd-78fbf08fb75a",
+      "name": "Readable?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ ($json.text || '').length }}",
+              "rightValue": 50,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "b67bac04-c236-4dcd-bcc3-0f0e9ff43ca4",
+      "name": "Supplier lookup",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        -96
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_DATA_TABLE_ID",
+          "cachedResultName": "jc_suppliers"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "email",
+              "condition": "eq",
+              "keyValue": "={{ ($('Get Email').first().json.from?.value?.[0]?.address || '').toLowerCase() }}"
+            }
+          ]
+        },
+        "returnAll": false,
+        "limit": 1
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "2ba4c40e-d4bb-4018-ba8b-e0371b97af1d",
+      "name": "Known supplier?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1344,
+        -96
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.id }}",
+              "operator": {
+                "type": "number",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "157120d3-1ad3-478b-90bd-44fb99d3f34c",
+      "name": "Read invoice",
+      "type": "@n8n/n8n-nodes-langchain.informationExtractor",
+      "typeVersion": 1.2,
+      "position": [
+        1568,
+        -192
+      ],
+      "parameters": {
+        "text": "={{ $('Extract PDF').first().json.text }}",
+        "schemaType": "fromJson",
+        "jsonSchemaExample": "{\n  \"invoice_number\": \"INV-1043\",\n  \"invoice_date\": \"2026-11-02\",\n  \"po_number\": \"PO-2001\",\n  \"subtotal\": 1200.00,\n  \"tax\": 99.00,\n  \"total\": 1299.00,\n  \"lines\": [\n    { \"sku\": \"CU-12\", \"description\": \"Copper pipe 1/2in 10ft\", \"qty\": 10, \"unit_price\": 120.00, \"amount\": 1200.00 }\n  ]\n}",
+        "options": {
+          "systemPromptTemplate": "You are an expert extraction algorithm.\nOnly extract relevant information from the text.\nIf you do not know the value of an attribute asked to extract, you may omit the attribute's value.\nIf a field is not on the invoice, return an empty string. Never guess a PO number. Copy numbers exactly as printed."
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "f4347f5c-f4b4-4ff8-b14b-973f2a8f45bc",
+      "name": "NVIDIA Nemotron Bolt",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1568,
+        16
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "nvidia/nemotron-3.5-bolt-e4b"
+        },
+        "options": {
+          "temperature": 0
+        }
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "REPLACE_ME",
+          "name": "NVIDIA Build account"
+        }
+      }
+    },
+    {
+      "id": "474d9e56-b9f7-4e2b-9fff-ffc2ad47e4d2",
+      "name": "Normalize",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1792,
+        -192
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "n1",
+              "name": "message_id",
+              "type": "string",
+              "value": "={{ $('Start').first().json.message_id }}"
+            },
+            {
+              "id": "n2",
+              "name": "supplier_name",
+              "type": "string",
+              "value": "={{ $('Supplier lookup').first().json.supplier_name }}"
+            },
+            {
+              "id": "n3",
+              "name": "qb_vendor_id",
+              "type": "string",
+              "value": "={{ $('Supplier lookup').first().json.qb_vendor_id }}"
+            },
+            {
+              "id": "n4",
+              "name": "invoice_number",
+              "type": "string",
+              "value": "={{ String($json.output.invoice_number || '').trim().toUpperCase() }}"
+            },
+            {
+              "id": "n5",
+              "name": "invoice_date",
+              "type": "string",
+              "value": "={{ $json.output.invoice_date || '' }}"
+            },
+            {
+              "id": "n6",
+              "name": "po_number",
+              "type": "string",
+              "value": "={{ String($json.output.po_number || '').trim().toUpperCase() }}"
+            },
+            {
+              "id": "n7",
+              "name": "subtotal",
+              "type": "number",
+              "value": "={{ Number($json.output.subtotal) || 0 }}"
+            },
+            {
+              "id": "n8",
+              "name": "tax",
+              "type": "number",
+              "value": "={{ Number($json.output.tax) || 0 }}"
+            },
+            {
+              "id": "n9",
+              "name": "total",
+              "type": "number",
+              "value": "={{ Number($json.output.total) || 0 }}"
+            },
+            {
+              "id": "n10",
+              "name": "lines",
+              "type": "array",
+              "value": "={{ $json.output.lines || [] }}"
+            },
+            {
+              "id": "n11",
+              "name": "invoice_key",
+              "type": "string",
+              "value": "={{ $('Supplier lookup').first().json.supplier_name + '|' + String($json.output.invoice_number || '').trim().toUpperCase() }}"
+            },
+            {
+              "id": "n12",
+              "name": "lines_sum",
+              "type": "number",
+              "value": "={{ Math.round(($json.output.lines || []).reduce((s, l) => s + Number(l.amount || 0), 0) * 100) / 100 }}"
+            },
+            {
+              "id": "n13",
+              "name": "math_ok",
+              "type": "boolean",
+              "value": "={{ ($json.output.lines || []).length > 0 && Math.abs(($json.output.lines || []).reduce((s, l) => s + Number(l.amount || 0), 0) - Number($json.output.subtotal || 0)) <= 0.02 && Math.abs(Number($json.output.subtotal || 0) + Number($json.output.tax || 0) - Number($json.output.total || 0)) <= 0.02 }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c5322145-999d-48e5-9a19-778672dd5fcf",
+      "name": "Has invoice no.?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2016,
+        -192
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.invoice_number }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ]
+        }
+      },
+      "notes": "Without a number the key would be 'Supplier|' and the next numberless invoice would look like a duplicate."
+    },
+    {
+      "id": "3bb972af-4b84-48c5-9d82-b95d441d0a1d",
+      "name": "Find existing invoice",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2240,
+        -288
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_DATA_TABLE_ID",
+          "cachedResultName": "jc_invoices"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "invoice_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.invoice_key }}"
+            }
+          ]
+        },
+        "returnAll": false,
+        "limit": 1
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "6527c780-455f-44fe-90f8-900be3fe3604",
+      "name": "Duplicate?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2464,
+        -288
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.id }}",
+              "operator": {
+                "type": "number",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "0a0fc123-bb88-435d-8d08-fd3fa7bb124c",
+      "name": "Log duplicate",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2688,
+        -480
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_DATA_TABLE_ID",
+          "cachedResultName": "jc_invoices"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "value": {
+            "invoice_key": "={{ $('Normalize').first().json.invoice_key }}",
+            "supplier_name": "={{ $('Normalize').first().json.supplier_name }}",
+            "invoice_number": "={{ $('Normalize').first().json.invoice_number }}",
+            "po_number": "={{ $('Normalize').first().json.po_number }}",
+            "total": "={{ $('Normalize').first().json.total }}",
+            "gmail_message_id": "={{ $('Start').first().json.message_id }}",
+            "status": "duplicate",
+            "reason": "Same supplier and invoice number already received",
+            "received_at": "={{ $now.toISO() }}"
+          },
+          "schema": [
+            {
+              "id": "invoice_key",
+              "displayName": "invoice_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "supplier_name",
+              "displayName": "supplier_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "invoice_number",
+              "displayName": "invoice_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "po_number",
+              "displayName": "po_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "total",
+              "displayName": "total",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "gmail_message_id",
+              "displayName": "gmail_message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reason",
+              "displayName": "reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "received_at",
+              "displayName": "received_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "9e36ed23-2320-4bbc-9152-73fb15db850f",
+      "name": "Tell Discord: duplicate",
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        2912,
+        -480
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "authentication": "botToken",
+        "guildId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.discord_server_id }}"
+        },
+        "sendTo": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.discord_channel_id }}"
+        },
+        "content": "=Duplicate invoice {{ $('Normalize').first().json.invoice_number }} from {{ $('Normalize').first().json.supplier_name }} ignored (already received).",
+        "options": {}
+      },
+      "credentials": {
+        "discordBotApi": {
+          "id": "REPLACE_ME",
+          "name": "Discord Bot account"
+        }
+      }
+    },
+    {
+      "id": "acc9febd-0ae1-45b8-90c2-938f830cea93",
+      "name": "Log received",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2688,
+        -288
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_DATA_TABLE_ID",
+          "cachedResultName": "jc_invoices"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "value": {
+            "invoice_key": "={{ $('Normalize').first().json.invoice_key }}",
+            "supplier_name": "={{ $('Normalize').first().json.supplier_name }}",
+            "invoice_number": "={{ $('Normalize').first().json.invoice_number }}",
+            "po_number": "={{ $('Normalize').first().json.po_number }}",
+            "total": "={{ $('Normalize').first().json.total }}",
+            "gmail_message_id": "={{ $('Start').first().json.message_id }}",
+            "status": "received",
+            "received_at": "={{ $now.toISO() }}"
+          },
+          "schema": [
+            {
+              "id": "invoice_key",
+              "displayName": "invoice_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "supplier_name",
+              "displayName": "supplier_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "invoice_number",
+              "displayName": "invoice_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "po_number",
+              "displayName": "po_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "total",
+              "displayName": "total",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "gmail_message_id",
+              "displayName": "gmail_message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "received_at",
+              "displayName": "received_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "End of part A. Phase 5 (Has PO?) continues from here."
+    },
+    {
+      "id": "09a1758d-eb72-4648-84f3-7bffa5290fe7",
+      "name": "Reason: unreadable",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1120,
+        288
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r1",
+              "name": "reason",
+              "type": "string",
+              "value": "No readable PDF (image-only scan or no attachment)"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c952a152-e505-4cd3-888d-b88525ba4d5c",
+      "name": "Reason: unknown sender",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1568,
+        192
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r2",
+              "name": "reason",
+              "type": "string",
+              "value": "=Unknown sender {{ ($('Get Email').first().json.from?.value?.[0]?.address || '') }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "daffdad3-ca1f-4774-b694-01a3f379c701",
+      "name": "Reason: no invoice number",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2240,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r3",
+              "name": "reason",
+              "type": "string",
+              "value": "No invoice number found on the invoice"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "2416b36e-7b29-4f7c-8e8f-6b06d7030879",
+      "name": "Log needs manual",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2688,
+        192
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_DATA_TABLE_ID",
+          "cachedResultName": "jc_invoices"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "gmail_message_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Start').first().json.message_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "value": {
+            "gmail_message_id": "={{ $('Start').first().json.message_id }}",
+            "status": "needs_manual",
+            "reason": "={{ $json.reason }}",
+            "received_at": "={{ $now.toISO() }}"
+          },
+          "schema": [
+            {
+              "id": "gmail_message_id",
+              "displayName": "gmail_message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reason",
+              "displayName": "reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "received_at",
+              "displayName": "received_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "734e867c-27f2-447b-ac7a-b76ab5d8581f",
+      "name": "Tell Discord: manual",
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        2912,
+        192
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "authentication": "botToken",
+        "guildId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.discord_server_id }}"
+        },
+        "sendTo": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.discord_channel_id }}"
+        },
+        "content": "=Needs a person: {{ $('Log needs manual').first().json.reason }}. Email: \"{{ $('Get Email').first().json.subject }}\"",
+        "options": {}
+      },
+      "credentials": {
+        "discordBotApi": {
+          "id": "REPLACE_ME",
+          "name": "Discord Bot account"
+        }
+      }
+    },
+    {
+      "id": "9564303a-faed-4c6b-bc04-e2017255f928",
+      "name": "Label processed",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        3136,
+        -96
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "addLabels",
+        "messageId": "={{ $('Start').first().json.message_id }}",
+        "labelIds": [
+          "Label_YOUR_LABEL_ID"
+        ]
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_ME",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "id": "2dcbfdc5-547f-456a-8408-74de5b01cc9a",
+      "name": "Mark waiting",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        4000,
+        600
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_DATA_TABLE_ID",
+          "cachedResultName": "jc_invoices"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "invoice_key",
+              "condition": "eq",
+              "keyValue": "={{ $('Normalize').first().json.invoice_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "waiting_approval",
+            "reason": "={{ $('Decide').first().json.problems || 'Over auto-approve limit' }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reason",
+              "displayName": "reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "b87ce56f-c5e5-4473-bb75-a84a28bb0c9f",
+      "name": "Ask approver",
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        4224,
+        600
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAndWait",
+        "authentication": "botToken",
+        "guildId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.discord_server_id }}"
+        },
+        "sendTo": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.discord_channel_id }}"
+        },
+        "message": "=Invoice {{ $('Normalize').first().json.invoice_number }} from {{ $('Normalize').first().json.supplier_name }}: ${{ $('Normalize').first().json.total }}\nPO {{ $('Normalize').first().json.po_number }}\nWhy it needs you: {{ $('Decide').first().json.problems || 'over $' + $('Settings').first().json.auto_approve_limit }}",
+        "responseType": "approval",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double"
+          }
+        },
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeAmount": 48,
+              "resumeUnit": "hours"
+            }
+          },
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "discordBotApi": {
+          "id": "REPLACE_ME",
+          "name": "Discord Bot account"
+        }
+      }
+    },
+    {
+      "id": "e9cb5759-eead-4429-bf46-cee14216b310",
+      "name": "Answered?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4448,
+        600
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.data?.approved }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "notes": "No click within 48 h: the node resumes without data.approved, so it goes to false (timed out), not to rejected."
+    },
+    {
+      "id": "b1380bd6-9217-448f-a463-39768c6c54dd",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4672,
+        500
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.data.approved }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "f1020f46-4803-4840-85a4-f03e055f7b61",
+      "name": "Mark approved",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        4896,
+        400
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_DATA_TABLE_ID",
+          "cachedResultName": "jc_invoices"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "invoice_key",
+              "condition": "eq",
+              "keyValue": "={{ $('Normalize').first().json.invoice_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "approved",
+            "approved_by": "discord",
+            "decided_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "approved_by",
+              "displayName": "approved_by",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decided_at",
+              "displayName": "decided_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "bf782b49-0b60-4f22-bced-017d73ee68b6",
+      "name": "Mark rejected",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        4896,
+        600
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_DATA_TABLE_ID",
+          "cachedResultName": "jc_invoices"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "invoice_key",
+              "condition": "eq",
+              "keyValue": "={{ $('Normalize').first().json.invoice_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "rejected",
+            "decided_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decided_at",
+              "displayName": "decided_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "6f0071ba-f4f2-4174-bdaf-bd661bfdb5a0",
+      "name": "Mark timed out",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        4672,
+        800
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_DATA_TABLE_ID",
+          "cachedResultName": "jc_invoices"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "invoice_key",
+              "condition": "eq",
+              "keyValue": "={{ $('Normalize').first().json.invoice_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "timed_out",
+            "decided_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decided_at",
+              "displayName": "decided_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "dca0fd1f-032a-4db6-896d-7b02e49882de",
+      "name": "Tell Discord: rejected",
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        5120,
+        600
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "authentication": "botToken",
+        "guildId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.discord_server_id }}"
+        },
+        "sendTo": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.discord_channel_id }}"
+        },
+        "content": "=Rejected: {{ $('Normalize').first().json.invoice_number }} was not posted."
+      },
+      "credentials": {
+        "discordBotApi": {
+          "id": "REPLACE_ME",
+          "name": "Discord Bot account"
+        }
+      }
+    },
+    {
+      "id": "cc1408c7-521b-4961-8964-efec9c965cc2",
+      "name": "Tell Discord: timed out",
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        4896,
+        800
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "authentication": "botToken",
+        "guildId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.discord_server_id }}"
+        },
+        "sendTo": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.discord_channel_id }}"
+        },
+        "content": "=No answer in 48 h: invoice {{ $('Normalize').first().json.invoice_number }} from {{ $('Normalize').first().json.supplier_name }} (${{ $('Normalize').first().json.total }}) was NOT posted. Status timed_out in jc_invoices; post it by hand or re-send the email."
+      },
+      "credentials": {
+        "discordBotApi": {
+          "id": "REPLACE_ME",
+          "name": "Discord Bot account"
+        }
+      }
+    },
+    {
+      "id": "fc7a6c06-baf6-4858-b5ad-d474768acf6e",
+      "name": "Bill input",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        5120,
+        400
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "bill-inv",
+              "name": "inv",
+              "type": "object",
+              "value": "={{ $('Decide').first().json.inv }}"
+            },
+            {
+              "id": "bill-lines",
+              "name": "lines",
+              "type": "array",
+              "value": "={{ $('Decide').first().json.lines }}"
+            }
+          ]
+        }
+      },
+      "notes": "Both Mark auto-approved (phase 5) and Mark approved connect here."
+    },
+    {
+      "id": "7a7d7732-ccda-4b9f-97dc-b922a2e1f0a3",
+      "name": "Post bill",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        5344,
+        400
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "WORKFLOW_ID_jc-03-post-bill-and-job-cost",
+          "cachedResultName": "JC 03 Post Bill and Job Cost",
+          "cachedResultUrl": "/workflow/WORKFLOW_ID_jc-03-post-bill-and-job-cost"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "notes": "Pick JC 03 Post Bill and Job Cost here once its Start trigger exists (phase 7)."
+    },
+    {
+      "id": "f10a99d1-733a-4e91-a942-b295919f84c1",
+      "name": "Phase 6 hookups",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3940,
+        180
+      ],
+      "parameters": {
+        "width": 1640,
+        "height": 200,
+        "color": 5,
+        "content": "## Part C: human approval (phase 6)\nNeeds approval? → Mark waiting → Ask approver (Discord Approve/Decline, 48 h) → Bill input → **Post bill** (calls JC 03). Discord nodes read the server/channel IDs from Settings."
+      }
+    },
+    {
+      "id": "3c28faee-6108-4020-8cd5-8996605f2d77",
+      "name": "Has PO?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2912,
+        1000
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $('Normalize').first().json.po_number }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "107c56e0-dba7-4d7f-acce-0854513c4475",
+      "name": "Reason: no PO",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2912,
+        1200
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "Reason: no PO-0",
+              "name": "reason",
+              "type": "string",
+              "value": "No PO number"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "88ab2437-949c-4a72-a708-ee238ef8e5fd",
+      "name": "Math OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3136,
+        1000
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $('Normalize').first().json.math_ok }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "d704436d-f8e1-4580-9306-3e13fbf7df03",
+      "name": "Reason: totals",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3136,
+        1200
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "Reason: totals-0",
+              "name": "reason",
+              "type": "string",
+              "value": "Totals don't add up: read error or supplier error"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "3de0647b-a1ce-45c8-a14b-103b4225ef9a",
+      "name": "Lines",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3360,
+        1000
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "Lines-0",
+              "name": "lines",
+              "type": "array",
+              "value": "={{ $('Normalize').first().json.lines }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "84eb9724-a506-4cee-8af4-eb6dc0de1fb1",
+      "name": "Split Out Lines",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        3584,
+        1000
+      ],
+      "parameters": {
+        "fieldToSplitOut": "lines",
+        "include": "noOtherFields"
+      }
+    },
+    {
+      "id": "c2dad471-0fc1-440d-9ea8-df882a37283d",
+      "name": "PO line lookup",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3808,
+        1000
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_DATA_TABLE_ID",
+          "cachedResultName": "jc_po_lines"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "sku",
+              "condition": "eq",
+              "keyValue": "={{ String($json.sku).trim().toUpperCase() }}"
+            },
+            {
+              "keyName": "supplier_name",
+              "condition": "eq",
+              "keyValue": "={{ $('Normalize').first().json.supplier_name }}"
+            }
+          ]
+        },
+        "returnAll": false,
+        "limit": 1
+      },
+      "notes": "Matches supplier + SKU (not the PO printed on the invoice), so split invoices find each line's own PO. Limit 1: every SKU is on one PO per supplier.",
+      "alwaysOutputData": true
+    },
+    {
+      "id": "2f30832b-02f7-4137-b8c6-87becfa7195d",
+      "name": "Line check",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4032,
+        1000
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "Line check-0",
+              "name": "sku",
+              "type": "string",
+              "value": "={{ String($('Split Out Lines').item.json.sku).trim().toUpperCase() }}"
+            },
+            {
+              "id": "Line check-1",
+              "name": "description",
+              "type": "string",
+              "value": "={{ $('Split Out Lines').item.json.description }}"
+            },
+            {
+              "id": "Line check-2",
+              "name": "inv_qty",
+              "type": "number",
+              "value": "={{ $('Split Out Lines').item.json.qty }}"
+            },
+            {
+              "id": "Line check-3",
+              "name": "inv_unit_price",
+              "type": "number",
+              "value": "={{ $('Split Out Lines').item.json.unit_price }}"
+            },
+            {
+              "id": "Line check-4",
+              "name": "amount",
+              "type": "number",
+              "value": "={{ $('Split Out Lines').item.json.amount }}"
+            },
+            {
+              "id": "Line check-5",
+              "name": "po_found",
+              "type": "boolean",
+              "value": "={{ !!$json.id }}"
+            },
+            {
+              "id": "Line check-6",
+              "name": "po_line_id",
+              "type": "number",
+              "value": "={{ $json.id ?? 0 }}"
+            },
+            {
+              "id": "Line check-7",
+              "name": "po_number",
+              "type": "string",
+              "value": "={{ $json.po_number ?? '' }}"
+            },
+            {
+              "id": "Line check-8",
+              "name": "job_no",
+              "type": "string",
+              "value": "={{ $json.job_no ?? '' }}"
+            },
+            {
+              "id": "Line check-9",
+              "name": "qb_customer_id",
+              "type": "string",
+              "value": "={{ $json.qb_customer_id ?? '' }}"
+            },
+            {
+              "id": "Line check-10",
+              "name": "po_unit_price",
+              "type": "number",
+              "value": "={{ $json.unit_price ?? 0 }}"
+            },
+            {
+              "id": "Line check-11",
+              "name": "qty_ordered",
+              "type": "number",
+              "value": "={{ $json.qty_ordered ?? 0 }}"
+            },
+            {
+              "id": "Line check-12",
+              "name": "qty_received",
+              "type": "number",
+              "value": "={{ $json.qty_received ?? 0 }}"
+            },
+            {
+              "id": "Line check-13",
+              "name": "price_diff_pct",
+              "type": "number",
+              "value": "={{ $json.id ? Math.round(($('Split Out Lines').item.json.unit_price - $json.unit_price) / $json.unit_price * 100 * 10) / 10 : 0 }}"
+            },
+            {
+              "id": "Line check-14",
+              "name": "line_status",
+              "type": "string",
+              "value": "={{ !$json.id ? 'no PO line' : $('Split Out Lines').item.json.qty > $json.qty_received ? 'not fully received' : ($('Split Out Lines').item.json.unit_price - $json.unit_price) / $json.unit_price * 100 > $('Settings').first().json.price_tolerance_pct ? 'price above PO' : 'ok' }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "5797e10a-d024-4ac3-86d3-4a50c8da236f",
+      "name": "Collect lines",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        4256,
+        1000
+      ],
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "lines"
+      }
+    },
+    {
+      "id": "71d7251d-d8f6-4d06-9bb2-95a1f5951e65",
+      "name": "Decide",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4480,
+        1000
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "Decide-0",
+              "name": "inv",
+              "type": "object",
+              "value": "={{ $('Normalize').first().json }}"
+            },
+            {
+              "id": "Decide-1",
+              "name": "lines",
+              "type": "array",
+              "value": "={{ $json.lines.filter(l => l.po_found) }}"
+            },
+            {
+              "id": "Decide-2",
+              "name": "unmatched",
+              "type": "string",
+              "value": "={{ $('Normalize').first().json.lines.map(n => String(n.sku).trim().toUpperCase()).filter(s => !$json.lines.some(l => l.po_found && l.sku === s)).join(', ') }}"
+            },
+            {
+              "id": "Decide-3",
+              "name": "problems",
+              "type": "string",
+              "value": "={{ $json.lines.filter(l => l.po_found && l.line_status !== 'ok').map(l => l.sku + ': ' + l.line_status + (l.line_status === 'price above PO' ? ' (+' + l.price_diff_pct + '%)' : l.line_status === 'not fully received' ? ' (' + l.inv_qty + ' billed, ' + l.qty_received + ' received)' : '')).join('; ') }}"
+            },
+            {
+              "id": "Decide-4",
+              "name": "over_limit",
+              "type": "boolean",
+              "value": "={{ $('Normalize').first().json.total > $('Settings').first().json.auto_approve_limit }}"
+            }
+          ]
+        }
+      },
+      "notes": "unmatched = invoice SKUs with no PO line (counted from Normalize, because a lookup that finds nothing drops that line). problems = lines that are not ok."
+    },
+    {
+      "id": "0cadcfb7-9d21-4fa9-aa82-6ab3161f721d",
+      "name": "All lines on PO?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4704,
+        1000
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.unmatched }}",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ]
+        }
+      },
+      "notes": "A line with no PO line has no job to cost it to, so it goes to a person, not to the approver."
+    },
+    {
+      "id": "23233ccf-67aa-49b0-8d61-ee050b3e096e",
+      "name": "Reason: line not on PO",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4704,
+        1200
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "Reason: line not on PO-0",
+              "name": "reason",
+              "type": "string",
+              "value": "={{ 'Invoice line(s) not on any open PO: ' + $json.unmatched }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "68b41b39-f695-40e2-b5da-61019bef7a91",
+      "name": "Needs approval?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4928,
+        1000
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "or",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.problems }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "leftValue": "={{ $json.over_limit }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "1dde9b17-8836-4361-80fc-626801ab7f22",
+      "name": "Mark auto-approved",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        5152,
+        1100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_DATA_TABLE_ID",
+          "cachedResultName": "jc_invoices"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "invoice_key",
+              "condition": "eq",
+              "keyValue": "={{ $('Normalize').first().json.invoice_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "value": {
+            "status": "approved",
+            "approved_by": "auto",
+            "decided_at": "={{ $now.toISO() }}"
+          },
+          "schema": [
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "approved_by",
+              "displayName": "approved_by",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decided_at",
+              "displayName": "decided_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Get Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Email": {
+      "main": [
+        [
+          {
+            "node": "Extract PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract PDF": {
+      "main": [
+        [
+          {
+            "node": "Readable?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Readable?": {
+      "main": [
+        [
+          {
+            "node": "Supplier lookup",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reason: unreadable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supplier lookup": {
+      "main": [
+        [
+          {
+            "node": "Known supplier?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Known supplier?": {
+      "main": [
+        [
+          {
+            "node": "Read invoice",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reason: unknown sender",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read invoice": {
+      "main": [
+        [
+          {
+            "node": "Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize": {
+      "main": [
+        [
+          {
+            "node": "Has invoice no.?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has invoice no.?": {
+      "main": [
+        [
+          {
+            "node": "Find existing invoice",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reason: no invoice number",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find existing invoice": {
+      "main": [
+        [
+          {
+            "node": "Duplicate?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Duplicate?": {
+      "main": [
+        [
+          {
+            "node": "Log duplicate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log received",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log duplicate": {
+      "main": [
+        [
+          {
+            "node": "Tell Discord: duplicate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tell Discord: duplicate": {
+      "main": [
+        [
+          {
+            "node": "Label processed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reason: unreadable": {
+      "main": [
+        [
+          {
+            "node": "Log needs manual",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reason: unknown sender": {
+      "main": [
+        [
+          {
+            "node": "Log needs manual",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reason: no invoice number": {
+      "main": [
+        [
+          {
+            "node": "Log needs manual",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log needs manual": {
+      "main": [
+        [
+          {
+            "node": "Tell Discord: manual",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tell Discord: manual": {
+      "main": [
+        [
+          {
+            "node": "Label processed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark waiting": {
+      "main": [
+        [
+          {
+            "node": "Ask approver",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask approver": {
+      "main": [
+        [
+          {
+            "node": "Answered?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answered?": {
+      "main": [
+        [
+          {
+            "node": "Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark timed out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved?": {
+      "main": [
+        [
+          {
+            "node": "Mark approved",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark rejected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark approved": {
+      "main": [
+        [
+          {
+            "node": "Bill input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bill input": {
+      "main": [
+        [
+          {
+            "node": "Post bill",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark rejected": {
+      "main": [
+        [
+          {
+            "node": "Tell Discord: rejected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark timed out": {
+      "main": [
+        [
+          {
+            "node": "Tell Discord: timed out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post bill": {
+      "main": [
+        [
+          {
+            "node": "Label processed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tell Discord: rejected": {
+      "main": [
+        [
+          {
+            "node": "Label processed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tell Discord: timed out": {
+      "main": [
+        [
+          {
+            "node": "Label processed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log received": {
+      "main": [
+        [
+          {
+            "node": "Has PO?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has PO?": {
+      "main": [
+        [
+          {
+            "node": "Math OK?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reason: no PO",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reason: no PO": {
+      "main": [
+        [
+          {
+            "node": "Log needs manual",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Math OK?": {
+      "main": [
+        [
+          {
+            "node": "Lines",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reason: totals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reason: totals": {
+      "main": [
+        [
+          {
+            "node": "Log needs manual",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lines": {
+      "main": [
+        [
+          {
+            "node": "Split Out Lines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out Lines": {
+      "main": [
+        [
+          {
+            "node": "PO line lookup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PO line lookup": {
+      "main": [
+        [
+          {
+            "node": "Line check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Line check": {
+      "main": [
+        [
+          {
+            "node": "Collect lines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect lines": {
+      "main": [
+        [
+          {
+            "node": "Decide",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decide": {
+      "main": [
+        [
+          {
+            "node": "All lines on PO?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "All lines on PO?": {
+      "main": [
+        [
+          {
+            "node": "Needs approval?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reason: line not on PO",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reason: line not on PO": {
+      "main": [
+        [
+          {
+            "node": "Log needs manual",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs approval?": {
+      "main": [
+        [
+          {
+            "node": "Mark waiting",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark auto-approved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark auto-approved": {
+      "main": [
+        [
+          {
+            "node": "Bill input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NVIDIA Nemotron Bolt": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Read invoice",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "WORKFLOW_ID_jc-99-errors"
+  },
+  "active": false
+}

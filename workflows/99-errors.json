@@ -1,0 +1,217 @@
+{
+  "name": "JC 99 Errors",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "6f1ada87-5d33-41a3-8b3c-2a27d48cc683",
+      "name": "On any JC error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e-wf",
+              "name": "workflow",
+              "type": "string",
+              "value": "={{ $json.workflow?.name || \"unknown workflow\" }}"
+            },
+            {
+              "id": "e-node",
+              "name": "node",
+              "type": "string",
+              "value": "={{ $json.execution?.lastNodeExecuted || $json.trigger?.error?.node?.name || \"trigger\" }}"
+            },
+            {
+              "id": "e-msg",
+              "name": "message",
+              "type": "string",
+              "value": "={{ $json.execution?.error?.message || $json.trigger?.error?.message || \"no message\" }}"
+            },
+            {
+              "id": "e-url",
+              "name": "execution_url",
+              "type": "string",
+              "value": "={{ $json.execution?.url || \"no run (the trigger failed before a run started)\" }}"
+            },
+            {
+              "id": "e-at",
+              "name": "created_at",
+              "type": "string",
+              "value": "={{ $now.toISO() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "02117e62-8c4a-4cd6-9920-1234781719e0",
+      "name": "Error details",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_DATA_TABLE_ID",
+          "cachedResultName": "jc_errors"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "workflow": "={{ $json.workflow }}",
+            "node": "={{ $json.node }}",
+            "message": "={{ $json.message }}",
+            "execution_url": "={{ $json.execution_url }}",
+            "created_at": "={{ $json.created_at }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "node",
+              "displayName": "node",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "message",
+              "displayName": "message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "execution_url",
+              "displayName": "execution_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "99ad5f6e-96ca-4a6a-9cb3-847227fdc6a3",
+      "name": "Log error",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "guildId": {
+          "__rl": true,
+          "value": "YOUR_DISCORD_SERVER_ID",
+          "mode": "list",
+          "cachedResultName": "Life",
+          "cachedResultUrl": "https://discord.com/channels/YOUR_DISCORD_SERVER_ID"
+        },
+        "channelId": {
+          "__rl": true,
+          "value": "YOUR_DISCORD_CHANNEL_ID",
+          "mode": "list",
+          "cachedResultName": "job-costing",
+          "cachedResultUrl": "https://discord.com/channels/YOUR_DISCORD_SERVER_ID/YOUR_DISCORD_CHANNEL_ID"
+        },
+        "content": "=⚠️ {{ $('Error details').first().json.workflow }} failed at {{ $('Error details').first().json.node }}: {{ $('Error details').first().json.message }}\n{{ $('Error details').first().json.execution_url }}",
+        "options": {}
+      },
+      "id": "0f24844c-488f-45ba-9547-63a536c61153",
+      "name": "Tell Discord: error",
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "credentials": {
+        "discordBotApi": {
+          "id": "REPLACE_ME",
+          "name": "Discord Bot account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "On any JC error": {
+      "main": [
+        [
+          {
+            "node": "Error details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Error details": {
+      "main": [
+        [
+          {
+            "node": "Log error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log error": {
+      "main": [
+        [
+          {
+            "node": "Tell Discord: error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "active": false
+}

@@ -1,0 +1,5 @@
+job_no,job_name,budget,expected_spent,used_pct,alerts_expected
+J-101,Harbor Market walk-in cooler,18000.00,5367.18,30,none
+J-102,Riverside Clinic chiller,25000.00,8980.41,36,none
+J-103,Oak St Bakery freezer,9000.00,10384.45,115,80% at #09 (82%); 100% at #10 (107%)
+J-104,Lakeview School HVAC,40000.00,12492.13,31,none

@@ -1,0 +1,291 @@
+{
+  "name": "JC 04 Log Delivery",
+  "nodes": [
+    {
+      "id": "fe7dc2cc-4820-4e3b-8d68-fedd5dbf69ea",
+      "name": "Delivery form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        96
+      ],
+      "parameters": {
+        "authentication": "none",
+        "formTitle": "Log a delivery",
+        "formDescription": "For site crews: record what arrived against a PO.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "PO number",
+              "fieldType": "text",
+              "placeholder": "e.g. PO-2001",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "SKU",
+              "fieldType": "text",
+              "placeholder": "e.g. CU-12-50",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Quantity received",
+              "fieldType": "number",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Received by",
+              "fieldType": "text",
+              "requiredField": false
+            }
+          ]
+        },
+        "responseMode": "lastNode",
+        "options": {
+          "path": "jc-log-delivery"
+        }
+      }
+    },
+    {
+      "id": "b3c7f4f9-31ba-4278-8046-721386bec043",
+      "name": "Find PO line",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        96
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_DATA_TABLE_ID",
+          "cachedResultName": "jc_po_lines"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "po_number",
+              "condition": "eq",
+              "keyValue": "={{ $json['PO number'].trim().toUpperCase() }}"
+            },
+            {
+              "keyName": "sku",
+              "condition": "eq",
+              "keyValue": "={{ $json.SKU.trim().toUpperCase() }}"
+            }
+          ]
+        },
+        "returnAll": false,
+        "limit": 1
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "d7e5a661-147a-46fc-9c6a-3674b4bd724e",
+      "name": "Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        96
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.id }}",
+              "operator": {
+                "type": "number",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "ffa4e00e-658d-4ccd-a423-47ef45733dd2",
+      "name": "New qty",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        720,
+        128
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "qty-received",
+              "name": "qty_received",
+              "type": "number",
+              "value": "={{ Number($json.qty_received || 0) + Number($('Delivery form').first().json['Quantity received']) }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "4c2876a6-3080-4707-86ba-b80910d32e27",
+      "name": "Save qty",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        944,
+        128
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_DATA_TABLE_ID",
+          "cachedResultName": "jc_po_lines"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "qty_received": "={{ $json.qty_received }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "qty_received",
+              "displayName": "qty_received",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "f9e12b6a-d86a-4652-8542-c3dd357e5f28",
+      "name": "Saved",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        1168,
+        128
+      ],
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "Saved",
+        "completionMessage": "={{ $('New qty').first().json.qty_received }} of {{ $('New qty').first().json.qty_ordered }} received for {{ $('Delivery form').first().json.SKU.trim().toUpperCase() }}."
+      }
+    },
+    {
+      "id": "d5f6504f-e518-4f4f-82d0-7d64d9b684f9",
+      "name": "Not found",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        832,
+        192
+      ],
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "PO line not found",
+        "completionMessage": "Check the PO number and SKU and try again."
+      }
+    }
+  ],
+  "connections": {
+    "Delivery form": {
+      "main": [
+        [
+          {
+            "node": "Find PO line",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find PO line": {
+      "main": [
+        [
+          {
+            "node": "Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Found?": {
+      "main": [
+        [
+          {
+            "node": "New qty",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Not found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New qty": {
+      "main": [
+        [
+          {
+            "node": "Save qty",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save qty": {
+      "main": [
+        [
+          {
+            "node": "Saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "WORKFLOW_ID_jc-99-errors"
+  },
+  "active": false
+}

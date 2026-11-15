@@ -1,0 +1,396 @@
+{
+  "name": "JC 05 Weekly Job Cost Report",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "id": "12bac1ec-8caa-4ef9-b895-020057fda0b4",
+      "name": "Every Monday 7am",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_DATA_TABLE_ID",
+          "cachedResultName": "jc_jobs"
+        },
+        "returnAll": true
+      },
+      "id": "47a5aa01-c01d-47b4-b0d3-20dde7e8ac33",
+      "name": "All jobs",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "week",
+              "name": "Week",
+              "type": "string",
+              "value": "={{ $now.startOf('week').toFormat('yyyy-MM-dd') }}"
+            },
+            {
+              "id": "job",
+              "name": "Job",
+              "type": "string",
+              "value": "={{ $json.job_no }}"
+            },
+            {
+              "id": "name",
+              "name": "Name",
+              "type": "string",
+              "value": "={{ $json.job_name }}"
+            },
+            {
+              "id": "budget",
+              "name": "Budget",
+              "type": "number",
+              "value": "={{ $json.budget }}"
+            },
+            {
+              "id": "spent",
+              "name": "Spent",
+              "type": "number",
+              "value": "={{ $json.spent }}"
+            },
+            {
+              "id": "remaining",
+              "name": "Remaining",
+              "type": "number",
+              "value": "={{ $json.budget - $json.spent }}"
+            },
+            {
+              "id": "used",
+              "name": "Used %",
+              "type": "number",
+              "value": "={{ Math.round($json.spent / $json.budget * 100) }}"
+            },
+            {
+              "id": "status",
+              "name": "Status",
+              "type": "string",
+              "value": "={{ $json.spent >= $json.budget ? 'Over budget' : $json.spent >= $json.budget * 0.8 ? 'Watch' : 'OK' }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1fbdce2d-ad4e-444d-9ea5-5d3ead8be713",
+      "name": "Report row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        448,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "worksheet",
+        "operation": "append",
+        "workbook": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_WORKBOOK_ID",
+          "cachedResultName": "Coldline Job Costs",
+          "cachedResultUrl": "https://onedrive.live.com/YOUR_WORKBOOK_LINK"
+        },
+        "worksheet": {
+          "__rl": true,
+          "mode": "list",
+          "value": "{00000000-0001-0000-0000-000000000000}",
+          "cachedResultName": "History"
+        },
+        "dataMode": "autoMap",
+        "options": {}
+      },
+      "id": "eddbadf3-3030-4a94-afee-38dba31c3903",
+      "name": "Add to History",
+      "type": "n8n-nodes-base.microsoftExcel",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        128
+      ],
+      "retryOnFail": true,
+      "credentials": {
+        "microsoftExcelOAuth2Api": {
+          "id": "REPLACE_ME",
+          "name": "Microsoft Excel account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "options": {}
+      },
+      "id": "6c631f78-9446-48e8-bbed-1183bd77e0a8",
+      "name": "One summary",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        944,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "=Weekly job costs, week of {{ $now.startOf('week').toFormat('d LLL yyyy') }}",
+        "message": "=Hi,\n\nThis week's job costs are in the workbook: https://onedrive.live.com/YOUR_WORKBOOK_LINK\nLive view for the owner: https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit\n\n{{ $('Report row').all().filter(i => i.json.Status !== 'OK').length }} job(s) need attention.\n",
+        "options": {
+          "sendTo": "you@example.com"
+        }
+      },
+      "id": "f3d3f4d1-fd21-402e-beda-3a30408bd6d2",
+      "name": "Weekly draft",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1168,
+        128
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_ME",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "cachedResultName": "Coldline: Job costs (live)",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": 0,
+          "cachedResultName": "Jobs",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "Job"
+          ],
+          "value": {
+            "Job": "={{ $json.Job }}",
+            "Name": "={{ $json.Name }}",
+            "Budget": "={{ $json.Budget }}",
+            "Spent": "={{ $json.Spent }}",
+            "Remaining": "={{ $json.Remaining }}",
+            "Used %": "={{ $json['Used %'] }}",
+            "Status": "={{ $json.Status }}",
+            "Last updated": "={{ $now.toFormat('yyyy-MM-dd HH:mm') }}"
+          },
+          "schema": [
+            {
+              "id": "Job",
+              "displayName": "Job",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Budget",
+              "displayName": "Budget",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Spent",
+              "displayName": "Spent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Remaining",
+              "displayName": "Remaining",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Used %",
+              "displayName": "Used %",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Last updated",
+              "displayName": "Last updated",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2fb0c227-1d17-489d-b8fd-2ba3d077ef5e",
+      "name": "Re-sync owner sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        832,
+        192
+      ],
+      "retryOnFail": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_ME",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## JC 05 Weekly Job Cost Report\nEvery Monday 07:00 (Asia/Manila): one row per job from jc_jobs.\n- Excel `Coldline Job Costs` → History sheet = the accountant's weekly history (Auto-Map, headers must match).\n- Google Sheet `Coldline: Job costs (live)` → Jobs tab = owner's live view, re-synced as insurance.\n- Gmail **draft** only, never sent.",
+        "height": 416,
+        "color": 4
+      },
+      "id": "c3d462ae-74ec-477d-9283-e6498d85bbd7",
+      "name": "Sticky Note 3b87525e",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        512,
+        320
+      ]
+    }
+  ],
+  "connections": {
+    "Every Monday 7am": {
+      "main": [
+        [
+          {
+            "node": "All jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "All jobs": {
+      "main": [
+        [
+          {
+            "node": "Report row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report row": {
+      "main": [
+        [
+          {
+            "node": "Add to History",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Re-sync owner sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add to History": {
+      "main": [
+        [
+          {
+            "node": "One summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One summary": {
+      "main": [
+        [
+          {
+            "node": "Weekly draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true,
+    "errorWorkflow": "WORKFLOW_ID_jc-99-errors"
+  },
+  "active": false
+}

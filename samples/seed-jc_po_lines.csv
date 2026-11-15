@@ -1,0 +1,72 @@
+po_number,job_no,qb_customer_id,supplier_name,sku,description,qty_ordered,unit_price,qty_received
+PO-2001,J-101,68,Apex Copper Supply,ACS-FLR-050,"Brass flare nut 1/2"" (bag of 10)",12,24.6,12
+PO-2001,J-101,68,Apex Copper Supply,ACS-INS-038,"Closed-cell pipe insulation 3/8"" x 6 ft",20,6.9,20
+PO-2001,J-101,68,Apex Copper Supply,ACS-INS-063,"Closed-cell pipe insulation 5/8"" x 6 ft",10,8.98,10
+PO-2002,J-101,68,Frostline Parts Co.,FPC-FD-305,Filter drier 305 5/8 sweat,4,34.6,4
+PO-2002,J-101,68,Frostline Parts Co.,FPC-TST-DIG,Digital temperature controller,3,129.0,3
+PO-2003,J-101,68,Summit Electrical Wholesale,SEW-THHN-14-BLK,THHN wire 14 AWG black (500 ft),8,58.0,8
+PO-2003,J-101,68,Summit Electrical Wholesale,SEW-SLT-075,"Liquid-tight flex 3/4"" (25 ft)",4,41.6,4
+PO-2003,J-101,68,Summit Electrical Wholesale,SEW-BKR-60-2P,Breaker 60A 2-pole,6,44.7,6
+PO-2004,J-102,70,Apex Copper Supply,ACS-ELL-113,"Copper 90 elbow 1-1/8"" (bag of 10)",8,46.8,8
+PO-2004,J-102,70,Apex Copper Supply,ACS-FLR-038,"Brass flare nut 3/8"" (bag of 10)",12,18.9,12
+PO-2004,J-102,70,Apex Copper Supply,ACS-ACR-088-50,"ACR copper tube 7/8"" x 50 ft coil",4,174.8,4
+PO-2005,J-102,70,Frostline Parts Co.,FPC-PRS-HP,"High pressure control, manual reset",10,61.9,10
+PO-2005,J-102,70,Frostline Parts Co.,FPC-OIL-POE,POE oil 1 gal,10,72.0,10
+PO-2005,J-102,70,Frostline Parts Co.,FPC-TXV-3T,Thermal expansion valve 3 ton R-404A,2,182.5,2
+PO-2006,J-102,70,Summit Electrical Wholesale,SEW-THHN-10-BLK,THHN wire 10 AWG black (500 ft),2,156.8,2
+PO-2006,J-102,70,Summit Electrical Wholesale,SEW-DSC-60,Fused disconnect 60A outdoor,2,92.3,2
+PO-2006,J-102,70,Summit Electrical Wholesale,SEW-EMT-075,"EMT conduit 3/4"" x 10 ft",20,9.85,20
+PO-2007,J-103,69,Apex Copper Supply,ACS-INS-138,"Closed-cell pipe insulation 1-3/8"" x 6 ft",25,21.14,25
+PO-2007,J-103,69,Apex Copper Supply,ACS-ACR-113-50,"ACR copper tube 1-1/8"" x 50 ft coil",4,273.6,4
+PO-2007,J-103,69,Apex Copper Supply,ACS-ELL-063,"Copper 90 elbow 5/8"" (bag of 10)",25,18.2,25
+PO-2008,J-103,69,Frostline Parts Co.,FPC-CMP-4HP,Scroll compressor 4 HP low temp 208-230V,1,2875.0,1
+PO-2008,J-103,69,Frostline Parts Co.,FPC-CTR-30A,Definite purpose contactor 30A 24V,8,39.6,8
+PO-2008,J-103,69,Frostline Parts Co.,FPC-VIB-050,"Vibration eliminator 1/2""",6,52.8,6
+PO-2009,J-103,69,Summit Electrical Wholesale,SEW-STR-075,"Conduit strap 3/4"" (25 pk)",25,11.4,25
+PO-2009,J-103,69,Summit Electrical Wholesale,SEW-DSC-30,Non-fused disconnect 30A outdoor,4,38.5,4
+PO-2010,J-103,69,Frostline Parts Co.,FPC-CMP-3HP,Scroll compressor 3 HP medium temp,1,2140.0,1
+PO-2010,J-103,69,Frostline Parts Co.,FPC-PRS-LP,"Low pressure control, auto reset",4,58.4,4
+PO-2010,J-103,69,Frostline Parts Co.,FPC-R410-25,Refrigerant R-410A 25 lb cylinder,2,238.0,2
+PO-2011,J-104,67,Apex Copper Supply,ACS-INS-088,"Closed-cell pipe insulation 7/8"" x 6 ft",12,11.86,12
+PO-2011,J-104,67,Apex Copper Supply,ACS-ELL-138,"Copper 90 elbow 1-3/8"" (bag of 10)",10,67.6,10
+PO-2012,J-104,67,Frostline Parts Co.,FPC-CAP-45,Run capacitor 45/5 MFD,10,22.4,10
+PO-2012,J-104,67,Frostline Parts Co.,FPC-FAN-EC,EC condenser fan motor 1/3 HP,3,214.0,3
+PO-2012,J-104,67,Frostline Parts Co.,FPC-FAN-PSC,PSC evaporator fan motor 1/15 HP,3,86.5,3
+PO-2013,J-104,67,Summit Electrical Wholesale,SEW-PNL-24,Load center 24-space 125A,3,186.0,3
+PO-2013,J-104,67,Summit Electrical Wholesale,SEW-THHN-12-WHT,THHN wire 12 AWG white (500 ft),4,110.0,4
+PO-2013,J-104,67,Summit Electrical Wholesale,SEW-THHN-8-WHT,THHN wire 8 AWG white (500 ft),3,276.4,3
+PO-2014,J-104,67,Frostline Parts Co.,FPC-CDU-2HP,Condensing unit 2 HP R-448A,1,3390.0,1
+PO-2014,J-104,67,Frostline Parts Co.,FPC-EVP-12K,"Unit cooler evaporator 12,000 BTU",1,1685.0,1
+PO-2014,J-104,67,Frostline Parts Co.,FPC-SOL-050,"Liquid line solenoid valve 1/2""",4,118.2,4
+PO-2015,J-102,70,Apex Copper Supply,ACS-BRZ-0,Phos-copper brazing rod (1 lb),4,42.5,4
+PO-2015,J-102,70,Apex Copper Supply,ACS-ACR-063-50,"ACR copper tube 5/8"" x 50 ft coil",4,106.4,4
+PO-2016,J-104,67,Summit Electrical Wholesale,SEW-EMT-100,"EMT conduit 1"" x 10 ft",20,16.4,20
+PO-2016,J-104,67,Summit Electrical Wholesale,SEW-BKR-30-2P,Breaker 30A 2-pole,8,26.4,8
+PO-2016,J-104,67,Summit Electrical Wholesale,SEW-THHN-12-GRN,THHN wire 12 AWG green (500 ft),2,110.0,2
+PO-2017,J-101,68,Frostline Parts Co.,FPC-BLD-14,Fan blade 14 in 4-wing,10,31.2,10
+PO-2017,J-101,68,Frostline Parts Co.,FPC-ACC-075,"Suction accumulator 3/4""",2,94.0,2
+PO-2017,J-101,68,Frostline Parts Co.,FPC-DFT-8145,Defrost timer 24-hour,10,74.8,10
+PO-2018,J-104,67,Apex Copper Supply,ACS-CPL-088,"Copper coupling 7/8"" (bag of 10)",20,21.4,20
+PO-2018,J-104,67,Apex Copper Supply,ACS-HGR-050,"Pipe hanger clamp 1/2"" (box of 25)",6,27.75,6
+PO-2019,J-102,70,Summit Electrical Wholesale,SEW-TRN-75,Control transformer 75VA 208/24V,4,48.7,4
+PO-2019,J-102,70,Summit Electrical Wholesale,SEW-THHN-8-GRN,THHN wire 8 AWG green (500 ft),4,276.4,4
+PO-2019,J-102,70,Summit Electrical Wholesale,SEW-BKR-40-2P,Breaker 40A 2-pole,8,31.9,8
+PO-2020,J-101,68,Apex Copper Supply,ACS-ACR-050-50,"ACR copper tube 1/2"" x 50 ft coil",6,79.8,3
+PO-2020,J-101,68,Apex Copper Supply,ACS-HGR-088,"Pipe hanger clamp 7/8"" (box of 25)",6,33.4,6
+PO-2020,J-101,68,Apex Copper Supply,ACS-ACR-025-50,"ACR copper tube 1/4"" x 50 ft coil",8,38.0,8
+PO-2021,J-102,70,Frostline Parts Co.,FPC-R448-25,Refrigerant R-448A 25 lb cylinder,1,412.0,0
+PO-2021,J-102,70,Frostline Parts Co.,FPC-R404-24,Refrigerant R-404A 24 lb cylinder,2,465.0,2
+PO-2022,J-104,67,Summit Electrical Wholesale,SEW-THHN-10-GRN,THHN wire 10 AWG green (500 ft),2,156.8,1
+PO-2022,J-104,67,Summit Electrical Wholesale,SEW-BKR-20-2P,Breaker 20A 2-pole,10,24.8,10
+PO-2022,J-104,67,Summit Electrical Wholesale,SEW-THHN-12-BLK,THHN wire 12 AWG black (500 ft),3,110.0,3
+PO-2023,J-101,68,Apex Copper Supply,ACS-TAPE-2,Foil insulation tape 2 in x 50 yd,12,16.9,12
+PO-2023,J-101,68,Apex Copper Supply,ACS-ELL-088,"Copper 90 elbow 7/8"" (bag of 10)",4,29.9,4
+PO-2023,J-101,68,Apex Copper Supply,ACS-ACR-138-50,"ACR copper tube 1-3/8"" x 50 ft coil",1,395.2,1
+PO-2024,J-104,67,Apex Copper Supply,ACS-INS-025,"Closed-cell pipe insulation 1/4"" x 6 ft",10,6.1,10
+PO-2024,J-104,67,Apex Copper Supply,ACS-INS-113,"Closed-cell pipe insulation 1-1/8"" x 6 ft",10,16.02,10
+PO-2024,J-104,67,Apex Copper Supply,ACS-BRZ-15,Silver brazing rod 15% (1 lb),4,98.0,4
+PO-2025,J-102,70,Frostline Parts Co.,FPC-REC-12,Liquid receiver 12 lb,2,156.0,2
+PO-2025,J-102,70,Frostline Parts Co.,FPC-SOL-038,"Liquid line solenoid valve 3/8""",4,96.4,4
+PO-2025,J-102,70,Frostline Parts Co.,FPC-TXV-2T,Thermal expansion valve 2 ton R-448A,2,168.0,2
+PO-2026,J-103,69,Frostline Parts Co.,FPC-FD-163,Filter drier 163 3/8 flare,25,21.75,25
+PO-2026,J-103,69,Frostline Parts Co.,FPC-SG-038,"Sight glass moisture indicator 3/8""",6,38.9,6

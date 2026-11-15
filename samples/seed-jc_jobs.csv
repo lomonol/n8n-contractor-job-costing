@@ -1,0 +1,5 @@
+job_no,job_name,qb_customer_id,budget,spent,alert_80_sent,alert_100_sent
+J-101,Harbor Market walk-in cooler,68,18000,0,false,false
+J-102,Riverside Clinic chiller,70,25000,0,false,false
+J-103,Oak St Bakery freezer,69,9000,0,false,false
+J-104,Lakeview School HVAC,67,40000,0,false,false

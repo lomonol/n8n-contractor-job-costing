@@ -1,0 +1,336 @@
+{
+  "name": "JC 00 QuickBooks Setup",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "97f63455-e73e-409b-a23f-d42c47807a49",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d72dadb8-d61b-47dc-bc92-74c4f1c101dc",
+              "name": "vendors",
+              "value": "[\"Apex Copper Supply\", \"Frostline Parts Co.\", \"Summit Electrical Wholesale\"]",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        448,
+        0
+      ],
+      "id": "4033799c-9853-4c4e-83f1-d83c05326b57",
+      "name": "Vendor Names",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "vendors",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        0
+      ],
+      "id": "f4a03926-8097-417c-8da2-7e795d247db2",
+      "name": "Split Out"
+    },
+    {
+      "parameters": {
+        "resource": "vendor",
+        "operation": "create",
+        "displayName": "={{ $json.vendors }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.quickbooks",
+      "typeVersion": 1,
+      "position": [
+        848,
+        0
+      ],
+      "id": "62b48c39-50fc-492d-9e05-08187058387e",
+      "name": "Create a vendor",
+      "credentials": {
+        "quickBooksOAuth2Api": {
+          "id": "REPLACE_ME",
+          "name": "QuickBooks Online account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "displayName": "Coldline Jobs",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.quickbooks",
+      "typeVersion": 1,
+      "position": [
+        1072,
+        0
+      ],
+      "id": "fe620d17-e675-48c4-b55e-93abc3b2d087",
+      "name": "Create a customer",
+      "credentials": {
+        "quickBooksOAuth2Api": {
+          "id": "REPLACE_ME",
+          "name": "QuickBooks Online account"
+        }
+      },
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f1dae0bf-5f9d-49c7-bff0-596128ff5fce",
+              "name": "parent_id",
+              "value": "YOUR_PARENT_CUSTOMER_ID",
+              "type": "string"
+            },
+            {
+              "id": "0ad8608c-0112-4451-9c3a-aed808ed052c",
+              "name": "jobs",
+              "value": "[\"J-101 Harbor Market walk-in cooler\", \"J-102 Riverside Clinic chiller\", \"J-103 Oak St Bakery freezer\", \"J-104 Lakeview School HVAC\"]",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1296,
+        0
+      ],
+      "id": "1088d6ed-0cd2-4940-afec-db504f89c4bb",
+      "name": "Job names",
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "jobs",
+        "include": "allOtherFields",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        1520,
+        0
+      ],
+      "id": "e30a898f-a2ee-4891-a72b-b32f2ec0de00",
+      "name": "Split Out - Jobs"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Setup values').first().json.base_url }}/v3/company/{{ $('Setup values').first().json.realm_id }}/customer?minorversion=75",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "quickBooksOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ DisplayName: $json.jobs, Job: true, ParentRef: { value: $json.parent_id }, BillWithParent: false }) }}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1744,
+        0
+      ],
+      "id": "56f86364-2ec7-4629-bea0-5459086772db",
+      "name": "Create job",
+      "credentials": {
+        "quickBooksOAuth2Api": {
+          "id": "REPLACE_ME",
+          "name": "QuickBooks Online account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0c07cd5c-3e4c-4621-90c3-406820e8c123",
+              "name": "realm_id",
+              "value": "YOUR_QB_REALM_ID",
+              "type": "string"
+            },
+            {
+              "id": "3c04d120-58da-4909-812e-54977b5e24ff",
+              "name": "base_url",
+              "value": "https://sandbox-quickbooks.api.intuit.com",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "17bcae69-8a2f-4dd0-b8d3-c25d210895d6",
+      "name": "Setup values"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Setup values').first().json.base_url }}/v3/company/{{ $('Setup values').first().json.realm_id }}/query",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "quickBooksOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "select Id, Name, AccountType, AccountSubType from Account where Classification = 'Expense' maxresults 100"
+            },
+            {
+              "name": "minorversion",
+              "value": "75"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1968,
+        0
+      ],
+      "id": "b95c3770-13ad-42d9-8928-56f73d70591a",
+      "name": "List expense accounts",
+      "credentials": {
+        "quickBooksOAuth2Api": {
+          "id": "REPLACE_ME",
+          "name": "QuickBooks Online account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Setup values",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vendor Names": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out": {
+      "main": [
+        [
+          {
+            "node": "Create a vendor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a vendor": {
+      "main": [
+        []
+      ]
+    },
+    "Create a customer": {
+      "main": [
+        []
+      ]
+    },
+    "Job names": {
+      "main": [
+        [
+          {
+            "node": "Split Out - Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out - Jobs": {
+      "main": [
+        [
+          {
+            "node": "Create job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Setup values": {
+      "main": [
+        [
+          {
+            "node": "List expense accounts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true,
+    "errorWorkflow": "WORKFLOW_ID_jc-99-errors"
+  },
+  "active": false
+}

@@ -1,0 +1,1027 @@
+{
+  "name": "JC 03 Post Bill and Job Cost",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "6945e547-8096-484b-8dca-d642ad6b527c",
+      "name": "Start",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s-base",
+              "name": "qb_base_url",
+              "type": "string",
+              "value": "https://sandbox-quickbooks.api.intuit.com"
+            },
+            {
+              "id": "s-realm",
+              "name": "qb_realm_id",
+              "type": "string",
+              "value": "YOUR_QB_REALM_ID"
+            },
+            {
+              "id": "s-acct",
+              "name": "qb_materials_account_id",
+              "type": "string",
+              "value": "YOUR_EXPENSE_ACCOUNT_ID"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "f375dbf2-0ca9-465d-a20e-d6fb9d060bb3",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b-bill",
+              "name": "bill",
+              "type": "object",
+              "value": "={{ {\n  VendorRef: { value: $('Start').first().json.inv.qb_vendor_id },\n  DocNumber: $('Start').first().json.inv.invoice_number,\n  TxnDate: $('Start').first().json.inv.invoice_date,\n  PrivateNote: 'n8n ' + $('Start').first().json.inv.invoice_key,\n  Line: [\n    ...$('Start').first().json.lines.map(l => ({\n      DetailType: 'AccountBasedExpenseLineDetail',\n      Amount: Number(l.amount),\n      Description: l.sku + ' ' + l.description + ' (' + l.job_no + ')',\n      AccountBasedExpenseLineDetail: {\n        AccountRef: { value: $('Settings').first().json.qb_materials_account_id },\n        CustomerRef: { value: l.qb_customer_id },\n        BillableStatus: 'NotBillable'\n      }\n    })),\n    ...(Number($('Start').first().json.inv.tax) > 0 ? [{\n      DetailType: 'AccountBasedExpenseLineDetail',\n      Amount: Number($('Start').first().json.inv.tax),\n      Description: 'Sales tax',\n      AccountBasedExpenseLineDetail: {\n        AccountRef: { value: $('Settings').first().json.qb_materials_account_id },\n        CustomerRef: { value: $('Start').first().json.lines[0].qb_customer_id },\n        BillableStatus: 'NotBillable'\n      }\n    }] : [])\n  ]\n} }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fa16a471-9a89-4cc4-afbf-fb0efa279cb6",
+      "name": "Build bill",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        448,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.qb_base_url }}/v3/company/{{ $('Settings').first().json.qb_realm_id }}/bill?minorversion=75",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "quickBooksOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.bill) }}",
+        "options": {}
+      },
+      "id": "88dd1b98-8a85-4270-824a-92962c1b20b7",
+      "name": "Create bill in QuickBooks",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        672,
+        320
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "quickBooksOAuth2Api": {
+          "id": "REPLACE_ME",
+          "name": "QuickBooks Online account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f-reason",
+              "name": "reason",
+              "type": "string",
+              "value": "={{ typeof $json.error === 'string' ? $json.error : ([$json.error?.message, $json.error?.description].filter(Boolean).join(': ') || 'QuickBooks error') }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f8b3777b-b144-4361-8e88-72411bdec7ce",
+      "name": "Failure reason",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        896,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_DATA_TABLE_ID",
+          "cachedResultName": "jc_invoices"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "invoice_key",
+              "keyValue": "={{ $('Start').first().json.inv.invoice_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "failed",
+            "reason": "={{ $json.reason }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reason",
+              "displayName": "reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c4431cf5-81b2-43f7-9e58-86e80681a58b",
+      "name": "Mark failed",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "guildId": {
+          "__rl": true,
+          "value": "YOUR_DISCORD_SERVER_ID",
+          "mode": "list",
+          "cachedResultName": "Life",
+          "cachedResultUrl": "https://discord.com/channels/YOUR_DISCORD_SERVER_ID"
+        },
+        "channelId": {
+          "__rl": true,
+          "value": "YOUR_DISCORD_CHANNEL_ID",
+          "mode": "list",
+          "cachedResultName": "job-costing",
+          "cachedResultUrl": "https://discord.com/channels/YOUR_DISCORD_SERVER_ID/YOUR_DISCORD_CHANNEL_ID"
+        },
+        "content": "=QuickBooks rejected bill {{ $('Start').first().json.inv.invoice_number }} ({{ $('Start').first().json.inv.supplier_name }}): {{ $('Failure reason').first().json.reason }}",
+        "options": {}
+      },
+      "id": "6ee68a7f-8496-4b13-a6de-b122cf6b29b5",
+      "name": "Tell Discord: failed",
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        560
+      ],
+      "credentials": {
+        "discordBotApi": {
+          "id": "REPLACE_ME",
+          "name": "Discord Bot account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_DATA_TABLE_ID",
+          "cachedResultName": "jc_invoices"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "invoice_key",
+              "keyValue": "={{ $('Start').first().json.inv.invoice_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "posted",
+            "qb_bill_id": "={{ $json.Bill.Id }}",
+            "posted_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "qb_bill_id",
+              "displayName": "qb_bill_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "posted_at",
+              "displayName": "posted_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c3d3d8c5-e3db-4b0e-9bfa-5bee330e319c",
+      "name": "Mark posted",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "l-lines",
+              "name": "lines",
+              "type": "array",
+              "value": "={{ [ ...$('Start').first().json.lines, ...(Number($('Start').first().json.inv.tax) > 0 ? [{ job_no: $('Start').first().json.lines[0].job_no, amount: Number($('Start').first().json.inv.tax) }] : []) ] }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b0808d72-1afb-4207-9f95-9f4ba5dc933e",
+      "name": "Lines for costing",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1120,
+        320
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "lines",
+        "options": {}
+      },
+      "id": "584a3878-ee47-418a-9ea5-57d866bccf62",
+      "name": "Split Out Job Lines",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        1344,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "fieldsToSummarize": {
+          "values": [
+            {
+              "aggregation": "sum",
+              "field": "amount"
+            }
+          ]
+        },
+        "fieldsToSplitBy": "job_no",
+        "options": {}
+      },
+      "id": "565ce9bb-2962-423d-953c-095e7af569f4",
+      "name": "Spend per job",
+      "type": "n8n-nodes-base.summarize",
+      "typeVersion": 1.1,
+      "position": [
+        1568,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_DATA_TABLE_ID",
+          "cachedResultName": "jc_jobs"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "job_no",
+              "keyValue": "={{ $json.job_no }}"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "id": "3846d998-0759-4752-af5e-f0e0b8ff66d4",
+      "name": "Job lookup",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1792,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "n-spent",
+              "name": "new_spent",
+              "type": "number",
+              "value": "={{ Math.round((Number($json.spent || 0) + Number($('Spend per job').item.json.sum_amount)) * 100) / 100 }}"
+            },
+            {
+              "id": "n-pct",
+              "name": "pct",
+              "type": "number",
+              "value": "={{ Math.round((Number($json.spent || 0) + Number($('Spend per job').item.json.sum_amount)) / Number($json.budget) * 100) }}"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "953f7805-aac1-488f-99a3-5ed95b7acdfe",
+      "name": "New spend",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2016,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_DATA_TABLE_ID",
+          "cachedResultName": "jc_jobs"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyValue": "={{ $json.id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "spent": "={{ $json.new_spent }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "spent",
+              "displayName": "spent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2838beaa-09f7-4d72-9867-53c182499ced",
+      "name": "Save spend",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2304,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.pct >= 100 && !$json.alert_100_sent }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "over"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.pct >= 80 && !$json.alert_80_sent }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "warn"
+            }
+          ]
+        },
+        "options": {
+          "allMatchingOutputs": false
+        }
+      },
+      "id": "c4dca420-1ed0-4fdc-9a93-870c9e4dbcd8",
+      "name": "Budget alert",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        2304,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "guildId": {
+          "__rl": true,
+          "value": "YOUR_DISCORD_SERVER_ID",
+          "mode": "list",
+          "cachedResultName": "Life",
+          "cachedResultUrl": "https://discord.com/channels/YOUR_DISCORD_SERVER_ID"
+        },
+        "channelId": {
+          "__rl": true,
+          "value": "YOUR_DISCORD_CHANNEL_ID",
+          "mode": "list",
+          "cachedResultName": "job-costing",
+          "cachedResultUrl": "https://discord.com/channels/YOUR_DISCORD_SERVER_ID/YOUR_DISCORD_CHANNEL_ID"
+        },
+        "content": "=🔴 {{ $json.job_no }} {{ $json.job_name }} is at {{ $json.pct }}% of budget (${{ $json.new_spent }} of ${{ $json.budget }}).",
+        "options": {}
+      },
+      "id": "a2c06743-5c54-4a8e-8811-1f787cc12d6b",
+      "name": "Tell Discord: over budget",
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        2528,
+        240
+      ],
+      "credentials": {
+        "discordBotApi": {
+          "id": "REPLACE_ME",
+          "name": "Discord Bot account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_DATA_TABLE_ID",
+          "cachedResultName": "jc_jobs"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyValue": "={{ $('New spend').item.json.id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "alert_100_sent": true,
+            "alert_80_sent": true
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "alert_100_sent",
+              "displayName": "alert_100_sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "alert_80_sent",
+              "displayName": "alert_80_sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9bf158ba-914c-4464-a377-f7c00159cf95",
+      "name": "Flag 100",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2752,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "guildId": {
+          "__rl": true,
+          "value": "YOUR_DISCORD_SERVER_ID",
+          "mode": "list",
+          "cachedResultName": "Life",
+          "cachedResultUrl": "https://discord.com/channels/YOUR_DISCORD_SERVER_ID"
+        },
+        "channelId": {
+          "__rl": true,
+          "value": "YOUR_DISCORD_CHANNEL_ID",
+          "mode": "list",
+          "cachedResultName": "job-costing",
+          "cachedResultUrl": "https://discord.com/channels/YOUR_DISCORD_SERVER_ID/YOUR_DISCORD_CHANNEL_ID"
+        },
+        "content": "=🟠 {{ $json.job_no }} {{ $json.job_name }} is at {{ $json.pct }}% of budget (${{ $json.new_spent }} of ${{ $json.budget }}).",
+        "options": {}
+      },
+      "id": "c32b262f-70bf-4d5c-b307-1f88a313ac13",
+      "name": "Tell Discord: watch",
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        2528,
+        416
+      ],
+      "credentials": {
+        "discordBotApi": {
+          "id": "REPLACE_ME",
+          "name": "Discord Bot account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_DATA_TABLE_ID",
+          "cachedResultName": "jc_jobs"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyValue": "={{ $('New spend').item.json.id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "alert_80_sent": true
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "alert_80_sent",
+              "displayName": "alert_80_sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0062d1f3-1a87-4b7f-9837-276f578fa51f",
+      "name": "Flag 80",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2752,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "cachedResultName": "Coldline: Job costs (live)",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": 0,
+          "cachedResultName": "Jobs",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "Job"
+          ],
+          "value": {
+            "Job": "={{ $json.job_no }}",
+            "Name": "={{ $json.job_name }}",
+            "Budget": "={{ $json.budget }}",
+            "Spent": "={{ $json.new_spent }}",
+            "Remaining": "={{ Math.round(($json.budget - $json.new_spent) * 100) / 100 }}",
+            "Used %": "={{ $json.pct }}",
+            "Status": "={{ $json.pct >= 100 ? 'Over budget' : $json.pct >= 80 ? 'Watch' : 'OK' }}",
+            "Last updated": "={{ $now.toFormat('yyyy-MM-dd HH:mm') }}"
+          },
+          "schema": [
+            {
+              "id": "Job",
+              "displayName": "Job",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Budget",
+              "displayName": "Budget",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Spent",
+              "displayName": "Spent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Remaining",
+              "displayName": "Remaining",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Used %",
+              "displayName": "Used %",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Last updated",
+              "displayName": "Last updated",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "534eac1f-c318-4d36-9d55-48c477328382",
+      "name": "Update owner sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2304,
+        640
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_ME",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Build bill",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build bill": {
+      "main": [
+        [
+          {
+            "node": "Create bill in QuickBooks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create bill in QuickBooks": {
+      "main": [
+        [
+          {
+            "node": "Mark posted",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Failure reason",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Failure reason": {
+      "main": [
+        [
+          {
+            "node": "Mark failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark failed": {
+      "main": [
+        [
+          {
+            "node": "Tell Discord: failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark posted": {
+      "main": [
+        [
+          {
+            "node": "Lines for costing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lines for costing": {
+      "main": [
+        [
+          {
+            "node": "Split Out Job Lines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out Job Lines": {
+      "main": [
+        [
+          {
+            "node": "Spend per job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Spend per job": {
+      "main": [
+        [
+          {
+            "node": "Job lookup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Job lookup": {
+      "main": [
+        [
+          {
+            "node": "New spend",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New spend": {
+      "main": [
+        [
+          {
+            "node": "Save spend",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Budget alert",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Update owner sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Budget alert": {
+      "main": [
+        [
+          {
+            "node": "Tell Discord: over budget",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tell Discord: watch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tell Discord: over budget": {
+      "main": [
+        [
+          {
+            "node": "Flag 100",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tell Discord: watch": {
+      "main": [
+        [
+          {
+            "node": "Flag 80",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true,
+    "errorWorkflow": "WORKFLOW_ID_jc-99-errors"
+  },
+  "active": false
+}
