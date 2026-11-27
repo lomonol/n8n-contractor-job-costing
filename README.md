@@ -1,4 +1,4 @@
-# Case Study: Contractor Job Costing
+# Contractor Job Costing
 
 **Supplier invoices arrive by email, get read, matched to the purchase order and the delivery record, and post to QuickBooks as bills tagged to the right job; anything that does not match waits for a person to approve or decline it in Discord.**
 
